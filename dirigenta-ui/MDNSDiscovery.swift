@@ -378,12 +378,15 @@ final class MDNSResolver: ObservableObject {
 
     nonisolated static func ipString(from host: NWEndpoint.Host) -> String {
         switch host {
-        case .ipv4(let addr): return "\(addr)"
+        case .ipv4(let addr):
+            // Strip the interface scope (e.g. "192.168.1.2%en0" → "192.168.1.2");
+            // macOS 27 includes it in the description and it breaks URL parsing.
+            return String("\(addr)".prefix(while: { $0 != "%" }))
         case .ipv6(let addr):
-            // Strip zone ID (e.g. "fe80::1%en0" → "fe80::1") and wrap in brackets
-            // so the result is safe to embed in a URL (RFC 3986 §3.2.2).
-            let base = "\(addr)".prefix(while: { $0 != "%" })
-            return "[\(base)]"
+            // Keep the zone ID of link-local addresses, percent-encoded for
+            // the URL (RFC 6874): "fe80::1%en0" → "[fe80::1%25en0]".
+            let encoded = "\(addr)".replacingOccurrences(of: "%", with: "%25")
+            return "[\(encoded)]"
         case .name(let name, _): return name
         @unknown default: return ""
         }

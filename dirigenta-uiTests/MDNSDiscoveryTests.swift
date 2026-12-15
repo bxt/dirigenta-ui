@@ -26,6 +26,23 @@ final class MDNSDiscoveryTests: XCTestCase {
         XCTAssertEqual(MDNSResolver.ipString(from: .ipv4(addr)), "127.0.0.1")
     }
 
+    func testScopedIPv4DropsInterface() {
+        // macOS 27 formats interface-scoped IPv4 addresses as "a.b.c.d%en0",
+        // which is not a valid URL host.
+        let addr = IPv4Address("127.0.0.1%lo0")!
+        XCTAssertEqual(
+            MDNSResolver.ipString(from: .ipv4(addr)),
+            "127.0.0.1"
+        )
+    }
+
+    func testLinkLocalIPv6KeepsEncodedZone() {
+        // A link-local address is only reachable with its zone; keep it,
+        // percent-encoded for the URL (RFC 6874).
+        let addr = IPv6Address("fe80::1%lo0")!
+        XCTAssertEqual(MDNSResolver.ipString(from: .ipv6(addr)), "[fe80::1%25lo0]")
+    }
+
     func testHostnamePassthrough() {
         XCTAssertEqual(
             MDNSResolver.ipString(from: .name("dirigera.local", nil)),
